@@ -479,7 +479,7 @@ var S=[
 {id:"eat",x:"Is it hard to eat because of your teeth or mouth?",o:["No, I eat fine","A little hard","Yes, it is hard","I cannot eat well"]},
 {id:"sleep",x:"Does mouth or tooth pain wake you up or keep you from sleeping?",o:["Never","Sometimes","Often","Every night"]}]},
 {t:"Daily care & access",q:[
-{id:"sup",x:"Which of these do you have when you need them? (pick all that apply)",m:1,o:["A toothbrush","Toothpaste","Floss (string for between teeth)","Mouthwash","I do not have these"]},
+{id:"sup",x:"Which of these do you NOT have access to? (pick all that apply — leave blank if you have access to all)",m:1,o:["A toothbrush","Toothpaste","Floss","Mouthwash"]},
 {id:"brush",x:"How often do you brush your teeth?",o:["2 or more times a day","Once a day","A few times a week","Almost never"]},
 {id:"visit",x:"When did you last see a dentist?",o:["Less than 1 year ago","1 to 3 years ago","More than 3 years ago","I have never seen a dentist"]},
 {id:"acc",x:"If your teeth hurt, can you get help from a dentist?",o:["Yes, easily","Yes, but it is hard","Almost never","No"]},
@@ -607,7 +607,7 @@ var top=ind.slice(2,13).filter(function(x){return x[2]}).sort(function(a,b){retu
 h+='<div class="card"><h3>Key insights</h3><ul>';
 top.forEach(function(x){h+='<li>'+esc(x[0])+': '+pct(x[1],x[2])+'% of those who answered.</li>'});
 var bs=rank(F,"bar").filter(function(x){return x[0]!=="Nothing"});if(bs.length)h+='<li>Top barrier to care: '+esc(bs[0][0])+' ('+pct(bs[0][1],bs[0][2])+'%).</li>';
-var su=cnt(F,"sup",["A toothbrush","Toothbrush"],true);if(su[1])h+='<li>'+pct(su[0],su[1])+'% lack a reliable toothbrush, which is a direct opportunity for STREET kits.</li>';
+var su=cnt(F,"sup",["A toothbrush","Toothbrush"]);if(su[1])h+='<li>'+pct(su[0],su[1])+'% lack a reliable toothbrush, which is a direct opportunity for STREET kits.</li>';
 h+='</ul></div>';
 var day=864e5,keys=[],cn={};for(var i=13;i>=0;i--){var k=new Date(Date.now()-i*day).toLocaleDateString();keys.push(k);cn[k]=0}
 F.forEach(function(r){var k=new Date(r.ts).toLocaleDateString();if(k in cn)cn[k]++});
@@ -617,7 +617,7 @@ var hist=[];for(i=0;i<=10;i++)hist.push(pains.filter(function(r){return r.pain==
 h+='<div class="card"><h3>Pain levels</h3><div class="chart">'+hist.map(function(c,i){return '<div title="'+i+': '+c+'" style="height:'+Math.round(c/hm*100)+'%"></div>'}).join('')+'</div><div class="cl">'+hist.map(function(c,i){return '<span>'+i+'</span>'}).join('')+'</div></div>';
 h+='<div class="card"><h3>Key indicators</h3>'+ind.map(function(x){return x[2]?brow(x[0],x[1],x[2]):''}).join('')+'</div>';
 h+='<div class="card"><h3>Barriers to care</h3>'+(bs.length?bs.map(function(x){return brow(x[0],x[1],x[2])}).join(''):'<p>No answers yet.</p>')+'</div>';
-h+='<div class="card"><h3>Supplies people can get</h3>'+rank(F,"sup").map(function(x){return brow(x[0],x[1],x[2])}).join('')+'</div>';
+h+='<div class="card"><h3>Supplies people report not having</h3>'+rank(F,"sup").map(function(x){return brow(x[0],x[1],x[2])}).join('')+'</div>';
 h+='<div class="card"><h3>Average pain by housing</h3>'+avgBy(F,"home")+'<h3 style="margin-top:12px">Average pain by respondent</h3>'+avgBy(F,"who")+'</div>';
 var notes=F.filter(function(r){return r.note&&String(r.note).trim()});
 h+='<div class="card"><h3>Comments ('+notes.length+')</h3>'+(notes.length?notes.slice(0,30).map(function(r){return '<p class="tl">'+esc(String(r.note).slice(0,500))+'</p>'}).join('<hr>'):'<p>None yet.</p>')+'</div>';
@@ -634,7 +634,7 @@ function indicators(F,pains,sev){var ind=[["Any mouth pain right now"].concat([p
 ["Hard to eat"].concat(cnt(F,"eat",["Yes, it is hard","I cannot eat well","Hard","Can't eat well"])),
 ["Sleep disturbed often"].concat(cnt(F,"sleep",["Often","Every night"])),
 ["Brush rarely or a few times a week"].concat(cnt(F,"brush",["Almost never","A few times a week","Rarely","Few times a week"])),
-["No toothbrush access"].concat(cnt(F,"sup",["A toothbrush","Toothbrush"],true)),
+["No toothbrush access"].concat(cnt(F,"sup",["A toothbrush","Toothbrush"])),
 ["Treatment rarely or never available"].concat(cnt(F,"acc",["Almost never","No","Rarely"])),
 ["No dental visit in 3+ years"].concat(cnt(F,"visit",["More than 3 years ago","I have never seen a dentist","Over 3 years","Never"])),
 ["Low confidence when smiling"].concat(cnt(F,"conf",["Not very good","Not good at all","Not much","Not at all"])),
