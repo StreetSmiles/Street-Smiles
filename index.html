@@ -184,7 +184,7 @@ input[type=number]{border:2px solid var(--line);border-radius:12px;padding:10px;
 <div id="dash" hidden>
 <div class="card soft"><h3>Administration Center</h3><p id="astat" class="tl"></p><div class="row" style="margin:8px 0 0;flex-wrap:wrap;gap:8px;justify-content:flex-start"><button class="btn ghost" onclick="refreshAll()">Refresh</button><button class="btn ghost" onclick="csv()">Download CSV</button><button class="btn ghost" onclick="lock()">Sign out</button></div></div>
 <div class="atabs"><button id="t-overview" class="on" onclick="atab('overview')">Overview</button><button id="t-surveys" onclick="atab('surveys')">Surveys</button><button id="t-kits" onclick="atab('kits')">Kits</button><button id="t-banner" onclick="atab('banner')">Announcement</button><button id="t-goals" onclick="atab('goals')">Goals</button><button id="t-notes" onclick="atab('notes')">Notes</button><button id="t-tools" onclick="atab('tools')">Tools</button><button id="t-blog" onclick="atab('blog')">Blog</button><button id="t-report" onclick="atab('report')">Report</button><button id="t-guide" onclick="atab('guide')">Guide</button></div>
-<div id="fcard" class="card"><h3>Filters</h3><div class="row" style="margin:0;flex-wrap:wrap;justify-content:flex-start"><label>Time range<br><select id="frng" onchange="renderAdmin()"><option value="0">All time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label><label>Respondent<br><select id="fgrp" onchange="renderAdmin()"><option value="">Everyone</option><option>A child</option><option>A teen</option><option>An adult</option><option>A caregiver / educator</option><option>Prefer not to say</option></select></label></div></div>
+<div id="fcard" class="card"><h3>Filters</h3><div class="row" style="margin:0;flex-wrap:wrap;justify-content:flex-start"><label>Time range<br><select id="frng" onchange="renderAdmin()"><option value="0">All time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label><label>Respondent<br><select id="fgrp" onchange="renderAdmin()"><option value="">Everyone</option><option>A child</option><option>A teen</option><option>An adult</option><option>A caregiver or teacher</option><option>Prefer not to say</option></select></label></div></div>
 <div id="a-overview"><div id="data"></div></div>
 <div id="a-surveys" hidden><div class="card"><input id="fsid" class="fi" type="search" placeholder="Search by Survey ID" oninput="SV='list';renderSurveys()"></div><div id="sdata"></div></div>
 <div id="a-kits" hidden>
@@ -471,7 +471,7 @@ var A={},step=-1;
 var S=[
 {t:"About you (optional)",q:[
 {id:"who",x:"Who is filling this out?",o:["A child","A teen","An adult","A caregiver or teacher","Prefer not to say"]},
-{id:"home",x:"Where do you usually sleep at night?",o:["Home","With friends or family","In a shelter","Outside or in a vehicle","Prefer not to say"]}]},
+{id:"home",x:"Where do you usually sleep at night?",o:["Household","With friends or family (Away from household)","In a shelter","Outside or in a vehicle","Prefer not to say"]}]},
 {t:"Pain & comfort",q:[
 {id:"pain",x:"How much pain do you have in your mouth or teeth right now?",s:1},
 {id:"dur",x:"How long have you had this pain?",o:["A few days","A few weeks","A few months","More than a year"],if:function(){return A.pain>0}},
@@ -571,8 +571,113 @@ function lock(){ADMIN_TOKEN="";ROWS=[];KLOG=[];SV="list";clearTimeout(idleT);$("
 function idle(){clearTimeout(idleT);if(ADMIN_TOKEN)idleT=setTimeout(function(){lock();$("gerr").textContent="Signed out after 15 minutes of inactivity."},9e5)}
 ["pointerdown","keydown"].forEach(function(ev){document.addEventListener(ev,idle)});
 /* ---------- admin: data ---------- */
+
+/* ---------- value normalization (old survey wording → current labels) ---------- */
+var NORM={
+  who:{
+    "A caregiver / educator":"A caregiver or teacher",
+    "A caregiver or educator":"A caregiver or teacher",
+    "Caregiver / educator":"A caregiver or teacher",
+    "Caregiver or educator":"A caregiver or teacher",
+    "A caregiver/educator":"A caregiver or teacher",
+    "teacher/caregiver":"A caregiver or teacher",
+    "Teacher/caregiver":"A caregiver or teacher",
+    "Caregiver":"A caregiver or teacher",
+    "Educator":"A caregiver or teacher"
+  },
+  home:{
+    "Home":"In a home",
+    "With friends or family":"With friends or family",
+    "Shelter":"In a shelter",
+    "Outside or vehicle":"Outside or in a vehicle",
+    "Outside or in a vehicle":"Outside or in a vehicle"
+  },
+  eat:{
+    "Easily":"No, I eat fine",
+    "Some trouble":"A little hard",
+    "Hard":"Yes, it is hard",
+    "Can't eat well":"I cannot eat well"
+  },
+  brush:{
+    "2+ times a day":"2 or more times a day",
+    "Few times a week":"A few times a week",
+    "Rarely":"Almost never"
+  },
+  visit:{
+    "Under 1 year":"Less than 1 year ago",
+    "1–3 years":"1 to 3 years ago",
+    "1-3 years":"1 to 3 years ago",
+    "Over 3 years":"More than 3 years ago",
+    "Never":"I have never seen a dentist"
+  },
+  acc:{
+    "Yes":"Yes, easily",
+    "With difficulty":"Yes, but it is hard",
+    "Rarely":"Almost never"
+  },
+  conf:{
+    "Very":"Very good",
+    "Somewhat":"Okay",
+    "Not much":"Not very good",
+    "Not at all":"Not good at all"
+  },
+  life:{
+    "Extremely":"A very great deal"
+  },
+  sup:{
+    // old multi-select items → treat any of these as "No" (no access)
+    // handled specially in normalizeRow
+  },
+  sym:{
+    "Sensitive to hot/cold":"Teeth hurt with hot or cold",
+    "Bleeding gums":"Gums that bleed",
+    "None":"None of these"
+  },
+  bar:{
+    "Cost":"Costs too much",
+    "Transportation":"Hard to get there",
+    "Fear":"I am afraid",
+    "No clinic nearby":"No dentist nearby",
+    "Don't know where to go":"I do not know where to go",
+    "Stigma":"People treat me unfairly",
+    "Nothing":"Nothing makes it hard"
+  },
+  where:{
+    "Clinics":"At the dentist or clinic",
+    "Work or school":"At work or school",
+    "Shelters":"At a shelter",
+    "Public spaces":"In public",
+    "Family or friends":"With family or friends"
+  }
+};
+// Old "sup" multi-select options that mean the person lacks that supply
+var OLD_SUP_LACK=["A toothbrush","Toothbrush","Toothpaste","Floss (string for between teeth)","Floss","Mouthwash","I do not have these"];
+function normVal(field,v){
+  if(v==null||v==="")return v;
+  var map=NORM[field];
+  if(!map)return v;
+  if(Array.isArray(v))return v.map(function(x){return map[x]||x;});
+  return map[v]||v;
+}
+function normalizeRow(r){
+  // Map every known field through NORM
+  Object.keys(NORM).forEach(function(f){
+    if(r[f]!=null)r[f]=normVal(f,r[f]);
+  });
+  // Special: convert legacy multi-select "sup" (list of things they DON'T have)
+  // into the new Yes/No question
+  if(Array.isArray(r.sup)){
+    var lacks=r.sup.some(function(x){return OLD_SUP_LACK.indexOf(x)>-1;});
+    // Admin treats "Yes" as no access — map legacy answers accordingly
+    r.sup = (r.sup.length===0) ? "No" : (lacks ? "Yes" : "No");
+  } else if(r.sup==="A toothbrush"||r.sup==="Toothbrush"||r.sup==="Toothpaste"||r.sup==="Floss"||r.sup==="Mouthwash"){
+    r.sup="Yes";
+  }
+  return r;
+}
+
 async function loadRows(){try{var r=await api("responses?select=sid,ts,data&order=ts.desc&limit=1000",{},true);
-if(!r.ok)return false;var j=await r.json();ROWS=j.map(function(x){var o=x.data||{};o.sid=x.sid;o.ts=x.ts;return o});return true}catch(e){return false}}
+if(!r.ok)return false;var j=await r.json();ROWS=j.map(function(x){var o=x.data||{};o.sid=x.sid;o.ts=x.ts;return normalizeRow(o);});return true}catch(e){return false}}
 async function loadKlog(){try{var r=await api("kit_log?select=id,ts,qty,place,note&order=ts.desc&limit=200",{},true);if(!r.ok)return false;KLOG=await r.json();return true}catch(e){return false}}
 async function refreshAll(){var ok=await loadRows();await loadKlog();await loadKits();await loadBanner();await loadGoal();await loadNotes();await loadPosts();$("astat").textContent=ok?"Database connected. "+ROWS.length+" surveys loaded"+(ROWS.length?" (latest "+new Date(ROWS[0].ts).toLocaleString()+")":"")+". Auto sign-out after 15 minutes idle.":"Could not load surveys. Your session may have expired. Sign out and sign in again.";renderAdmin()}
 function filt(){var days=+$("frng").value,grp=$("fgrp").value;return ROWS.filter(function(r){return(!days||r.ts>=Date.now()-days*864e5)&&(!grp||r.who===grp)})}
@@ -607,7 +712,7 @@ var top=ind.slice(2,13).filter(function(x){return x[2]}).sort(function(a,b){retu
 h+='<div class="card"><h3>Key insights</h3><ul>';
 top.forEach(function(x){h+='<li>'+esc(x[0])+': '+pct(x[1],x[2])+'% of those who answered.</li>'});
 var bs=rank(F,"bar").filter(function(x){return x[0]!=="Nothing"});if(bs.length)h+='<li>Top barrier to care: '+esc(bs[0][0])+' ('+pct(bs[0][1],bs[0][2])+'%).</li>';
-var su=cnt(F,"sup",["No"]);if(su[1])h+='<li>'+pct(su[0],su[1])+'% do not have access to basic oral care supplies, which is a direct opportunity for STREET kits.</li>';
+var su=cnt(F,"sup",["Yes"]);if(su[1])h+='<li>'+pct(su[0],su[1])+'% do not have access to basic oral care supplies, which is a direct opportunity for STREET kits.</li>';
 h+='</ul></div>';
 var day=864e5,keys=[],cn={};for(var i=13;i>=0;i--){var k=new Date(Date.now()-i*day).toLocaleDateString();keys.push(k);cn[k]=0}
 F.forEach(function(r){var k=new Date(r.ts).toLocaleDateString();if(k in cn)cn[k]++});
@@ -630,16 +735,16 @@ d.innerHTML=h}
 function indicators(F,pains,sev){var ind=[["Any mouth pain right now"].concat([pains.filter(function(r){return r.pain>0}).length,pains.length]),
 ["Severe pain (7 or higher)",sev,pains.length],
 ["Swollen gums or face (urgent)"].concat(cnt(F,"sym",["Swollen gums or face"])),
-["Bleeding gums"].concat(cnt(F,"sym",["Bleeding gums"])),
-["Hard to eat"].concat(cnt(F,"eat",["Yes, it is hard","I cannot eat well","Hard","Can't eat well"])),
+["Bleeding gums"].concat(cnt(F,"sym",["Gums that bleed"])),
+["Hard to eat"].concat(cnt(F,"eat",["Yes, it is hard","I cannot eat well"])),
 ["Sleep disturbed often"].concat(cnt(F,"sleep",["Often","Every night"])),
-["Brush rarely or a few times a week"].concat(cnt(F,"brush",["Almost never","A few times a week","Rarely","Few times a week"])),
-["No access to basic oral care supplies"].concat(cnt(F,"sup",["No"])),
-["Treatment rarely or never available"].concat(cnt(F,"acc",["Almost never","No","Rarely"])),
-["No dental visit in 3+ years"].concat(cnt(F,"visit",["More than 3 years ago","I have never seen a dentist","Over 3 years","Never"])),
-["Low confidence when smiling"].concat(cnt(F,"conf",["Not very good","Not good at all","Not much","Not at all"])),
+["Brush rarely or a few times a week"].concat(cnt(F,"brush",["Almost never","A few times a week"])),
+["No access to basic oral care supplies"].concat(cnt(F,"sup",["Yes"])),
+["Treatment rarely or never available"].concat(cnt(F,"acc",["Almost never","No"])),
+["No dental visit in 3+ years"].concat(cnt(F,"visit",["More than 3 years ago","I have never seen a dentist"])),
+["Low confidence when smiling"].concat(cnt(F,"conf",["Not very good","Not good at all"])),
 ["Often faces stigma"].concat(cnt(F,"stig",["Often","Always"])),
-["Daily life affected a lot"].concat(cnt(F,"life",["A lot","Extremely"])),
+["Daily life affected a lot"].concat(cnt(F,"life",["A lot","A very great deal"])),
 ["Wants to learn more"].concat(cnt(F,"learn",["Yes"]))];return ind}
 /* ---------- admin: individual surveys ---------- */
 function renderSurveys(){var d=$("sdata"),F=filt();
